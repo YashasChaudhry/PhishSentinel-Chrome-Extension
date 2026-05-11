@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>PhishSentinel</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Space+Mono:wght@400;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:      #080c12;
+      --bg-1:    #0d1420;
+      --bg-2:    #111928;
+      --border:  #1e2d45;
+      --text:    #e8edf5;
+      --text-2:  #9aaec4;
+      --text-3:  #5a7a9a;
+      --accent:  #00d4ff;
+      --green:   #00ff88;
+      --yellow:  #ffd60a;
+      --red:     #ff3b5c;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 320px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-1);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .logo-hex { color: var(--accent); font-size: 18px; }
+    .logo-accent { color: var(--accent); }
+
+    .header-status {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 1.5px;
+      color: var(--text-3);
+      text-transform: uppercase;
+    }
+
+    /* ── Result area ── */
+    .result-section {
+      padding: 20px 16px 16px;
+    }
+
+    /* Verdict card */
+    .verdict-card {
+      border-radius: 12px;
+      padding: 18px 16px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: border-color 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .verdict-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      transition: background 0.3s;
+    }
+
+    .verdict-card.safe    { border-color: #003d22; }
+    .verdict-card.safe::before    { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+    .verdict-card.suspicious      { border-color: #4a3800; }
+    .verdict-card.suspicious::before{ background: linear-gradient(90deg, transparent, var(--yellow), transparent); }
+    .verdict-card.phishing        { border-color: #4a0015; }
+    .verdict-card.phishing::before{ background: linear-gradient(90deg, transparent, var(--red), transparent); }
+
+    .verdict-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .verdict-info { flex: 1; min-width: 0; }
+
+    .verdict-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 3px;
+    }
+
+    .verdict-text {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .verdict-card.safe       .verdict-text { color: var(--green); }
+    .verdict-card.suspicious .verdict-text { color: var(--yellow); }
+    .verdict-card.phishing   .verdict-text { color: var(--red); }
+
+    .verdict-score {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    .verdict-card.safe       .verdict-score { color: var(--green); }
+    .verdict-card.suspicious .verdict-score { color: var(--yellow); }
+    .verdict-card.phishing   .verdict-score { color: var(--red); }
+
+    .score-sub {
+      font-size: 9px;
+      color: var(--text-3);
+      font-family: 'Space Mono', monospace;
+      display: block;
+      text-align: right;
+    }
+
+    /* Score bar */
+    .score-bar-wrap {
+      height: 3px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .score-bar {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+      width: 0%;
+    }
+
+    .safe       .score-bar { background: var(--green); }
+    .suspicious .score-bar { background: var(--yellow); }
+    .phishing   .score-bar { background: var(--red); }
+
+    /* URL display */
+    .url-row {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      margin-bottom: 14px;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--text-3);
+      word-break: break-all;
+      line-height: 1.5;
+    }
+
+    /* Meta row */
+    .meta-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .meta-item {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .meta-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 1.5px;
+      color: var(--text-3);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .meta-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .meta-value.ok    { color: var(--green); }
+    .meta-value.warn  { color: var(--yellow); }
+    .meta-value.bad   { color: var(--red); }
+    .meta-value.muted { color: var(--text-3); }
+
+    /* Action button */
+    .btn-full {
+      width: 100%;
+      padding: 11px;
+      border-radius: 8px;
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      background: var(--accent);
+      color: var(--bg);
+      transition: all 0.15s;
+      letter-spacing: 0.2px;
+      display: block;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .btn-full:hover { background: #33ddff; box-shadow: 0 0 16px rgba(0,212,255,0.25); }
+    .btn-full.secondary {
+      background: transparent;
+      color: var(--text-3);
+      border: 1px solid var(--border);
+      margin-top: 6px;
+    }
+    .btn-full.secondary:hover { color: var(--text-2); border-color: #2a3f5a; }
+
+    /* Loading state */
+    .loading-wrap {
+      padding: 32px 16px;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 32px; height: 32px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 14px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-text {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-3);
+      letter-spacing: 1px;
+    }
+
+    /* Error / no result state */
+    .empty-wrap {
+      padding: 28px 16px 20px;
+      text-align: center;
+    }
+
+    .empty-icon { font-size: 32px; display: block; margin-bottom: 10px; opacity: 0.5; }
+    .empty-text { font-size: 12px; color: var(--text-3); line-height: 1.6; }
+
+    /* Footer */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-1);
+    }
+
+    .footer-brand {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      color: var(--text-3);
+      letter-spacing: 1px;
+    }
+
+    .footer-link {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      color: var(--accent);
+      text-decoration: none;
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <span class="logo-hex">⬡</span>
+      Phish<span class="logo-accent">Sentinel</span>
+    </div>
+    <div class="header-status" id="header-status">Checking...</div>
+  </div>
+
+  <!-- Dynamic content -->
+  <div id="content">
+    <div class="loading-wrap">
+      <div class="spinner"></div>
+      <div class="loading-text">Scanning current page...</div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <span class="footer-brand">ML + VirusTotal + Google SB</span>
+    <span class="footer-link" style="font-family:'Space Mono',monospace;font-size:9px;color:var(--text-3)">v1.1</span>
+  </div>
+
+<script>
+async function getCurrentTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
+function verdictIcon(v)  { return v === 'phishing' ? '⛔' : v === 'suspicious' ? '⚠️' : '✅'; }
+function verdictWord(v)  { return v === 'phishing' ? 'PHISHING' : v === 'suspicious' ? 'SUSPICIOUS' : 'SAFE'; }
+
+function renderResult(data, tabUrl) {
+  const v      = data?.verdict || 'safe';
+  const score  = data?.score   ?? 0;
+  const url    = data?.url     || tabUrl || '—';
+
+  document.getElementById('header-status').textContent =
+    v === 'safe' ? 'PROTECTED' : v.toUpperCase();
+
+  const reportUrl = `https://phishsentinel.pythonanywhere.com`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="result-section">
+
+      <div class="verdict-card ${v}">
+        <span class="verdict-icon">${verdictIcon(v)}</span>
+        <div class="verdict-info">
+          <div class="verdict-label">// Verdict</div>
+          <div class="verdict-text">${verdictWord(v)}</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar" id="sbar"></div>
+          </div>
+        </div>
+        <div>
+          <span class="verdict-score" id="snum">—</span>
+          <span class="score-sub">/100</span>
+        </div>
+      </div>
+
+      <div class="url-row">${escHtml(url)}</div>
+
+      <div class="meta-row">
+        <div class="meta-item">
+          <div class="meta-label">Risk Score</div>
+          <div class="meta-value ${score >= 60 ? 'bad' : score >= 35 ? 'warn' : 'ok'}">${score}/100</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">Status</div>
+          <div class="meta-value ${v === 'safe' ? 'ok' : v === 'suspicious' ? 'warn' : 'bad'}">
+            ${v === 'safe' ? 'Clear' : v === 'suspicious' ? 'Caution' : 'Blocked'}
+          </div>
+        </div>
+      </div>
+
+      ${v !== 'safe' ? `
+        <a href="${reportUrl}" target="_blank" class="btn-full">
+          View Full Report →
+        </a>
+      ` : `
+        <div style="text-align:center;padding:4px 0 2px;font-family:'Space Mono',monospace;font-size:10px;color:var(--text-3)">
+          No threats detected on this page.
+        </div>
+      `}
+
+    </div>
+  `;
+
+  // Animate score bar
+  requestAnimationFrame(() => setTimeout(() => {
+    const bar = document.getElementById('sbar');
+    const num = document.getElementById('snum');
+    if (bar) bar.style.width = Math.min(score, 100) + '%';
+    if (num) num.textContent = score;
+  }, 80));
+}
+
+function renderEmpty(msg) {
+  document.getElementById('header-status').textContent = 'N/A';
+  document.getElementById('content').innerHTML = `
+    <div class="empty-wrap">
+      <span class="empty-icon">🔍</span>
+      <div class="empty-text">${msg}</div>
+    </div>
+  `;
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Main ──────────────────────────────────────────────────────
+(async () => {
+  const tab = await getCurrentTab();
+  if (!tab?.id) { renderEmpty('No active tab found.'); return; }
+
+  const url = tab.url || '';
+  const skip = ['chrome://', 'chrome-extension://', 'about:', 'data:', 'blob:'];
+  if (!url || skip.some(p => url.startsWith(p))) {
+    renderEmpty('PhishSentinel does not scan<br>browser internal pages.');
+    return;
+  }
+
+  // Ask background for cached result
+  chrome.runtime.sendMessage({ type: 'GET_RESULT', tabId: tab.id }, result => {
+    if (result && result.verdict) {
+      renderResult(result, url);
+    } else {
+      // No cached result yet — page may still be scanning
+      renderEmpty('Scanning in progress…<br>Revisit the popup in a moment.');
+    }
+  });
+})();
+</script>
+</body>
+</html>
